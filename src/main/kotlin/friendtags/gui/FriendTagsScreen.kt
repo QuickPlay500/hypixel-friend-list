@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ConfirmScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
+import kotlin.math.roundToInt
 import net.minecraft.network.chat.Component
 
 /**
@@ -32,8 +33,8 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         const val SEPARATOR = 6
     }
 
-    private var leftScroll = 0
-    private var rightScroll = 0
+    private val leftBar = ScrollBar()
+    private val rightBar = ScrollBar()
     private val hitBoxes = mutableListOf<HitBox>()
     private val rightHitBoxes = mutableListOf<HitBox>()
     private lateinit var search: EditBox
@@ -56,7 +57,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         search.setValue(query)
         search.setResponder {
             query = it
-            rightScroll = 0
+            rightBar.scroll = 0
         }
         addRenderableWidget(search)
         setInitialFocus(search)
@@ -100,10 +101,10 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         val heights = rows.map { if (it == TagRow.Separator) SEPARATOR else ROW }
         val contentHeight = heights.sum()
         val viewHeight = listBottom - top - 4
-        leftScroll = leftScroll.coerceIn(0, maxOf(0, contentHeight - viewHeight))
+        leftBar.layout(leftX1 - 2 - ScrollBar.WIDTH, top + 2, leftX1 - 2, listBottom - 2, contentHeight, viewHeight)
 
         g.enableScissor(leftX0 + 1, top + 1, leftX1 - 1, listBottom - 1)
-        var y = top + 2 - leftScroll
+        var y = top + 2 - leftBar.scroll
         rows.forEachIndexed { index, row ->
             val h = heights[index]
             val visible = y + h > top && y < listBottom
@@ -111,11 +112,13 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
             y += h
         }
         g.disableScissor()
+        leftBar.draw(g, mouseX, mouseY)
     }
 
     private fun drawTagRow(g: GuiGraphicsExtractor, row: TagRow, y: Int, mouseX: Int, mouseY: Int) {
         val x0 = leftX0 + 2
-        val x1 = leftX1 - 2
+        // Leave room for the scrollbar when it is shown.
+        val x1 = leftX1 - 2 - if (leftBar.visible) ScrollBar.WIDTH + 2 else 0
         val hovered = mouseX in x0 until x1 && mouseY in y until y + ROW && mouseY in TOP until listBottom
         val textY = y + 2
 
@@ -130,7 +133,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
                 clickable(x0, y, x1) {
                     selectedTags.clear()
                     untaggedSelected = false
-                    rightScroll = 0
+                    rightBar.scroll = 0
                 }
             }
 
@@ -141,7 +144,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
                 drawCount(g, store.allFriends.count { it.tags.isEmpty() }, x1 - 4, textY)
                 clickable(x0, y, x1) {
                     untaggedSelected = !untaggedSelected
-                    rightScroll = 0
+                    rightBar.scroll = 0
                 }
             }
 
@@ -174,7 +177,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
                 rightClickable(x0, y, x1) { renameTag(tag) }
                 clickable(x0 + 12, y, deleteX) {
                     if (!selectedTags.add(tag)) selectedTags.remove(tag)
-                    rightScroll = 0
+                    rightBar.scroll = 0
                 }
             }
         }
@@ -250,23 +253,21 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         }
 
         val friends = currentFilter().apply(store)
+        val viewHeight = listBottom - top - 4
+        rightBar.layout(rightX1 - 2 - ScrollBar.WIDTH, top + 2, rightX1 - 2, listBottom - 2, friends.size * ROW, viewHeight)
         if (friends.isEmpty()) {
             g.centeredText(font, "No friends match this filter", (rightX0 + rightX1) / 2, (top + listBottom) / 2 - 4, Colors.MUTED)
             return
         }
 
-        val viewHeight = listBottom - top - 4
-        val maxScroll = maxOf(0, friends.size * ROW - viewHeight)
-        rightScroll = rightScroll.coerceIn(0, maxScroll)
-
         val x0 = rightX0 + 2
-        val x1 = rightX1 - 2
+        val x1 = rightX1 - 2 - if (rightBar.visible) ScrollBar.WIDTH + 2 else 0
         val nameX = x0 + 12
         val statusX = nameX + 110
         val tagsX = statusX + 46
 
         g.enableScissor(rightX0 + 1, top + 1, rightX1 - 1, listBottom - 1)
-        var y = top + 2 - rightScroll
+        var y = top + 2 - rightBar.scroll
         for (friend in friends) {
             if (y + ROW > top && y < listBottom) {
                 val online = store.isOnline(friend)
@@ -295,6 +296,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
             y += ROW
         }
         g.disableScissor()
+        rightBar.draw(g, mouseX, mouseY)
     }
 
     private fun drawName(g: GuiGraphicsExtractor, friend: Friend, x: Int, y: Int, maxWidth: Int) {
@@ -334,6 +336,10 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
             return true
         }
         if (event.button() != LEFT_BUTTON) return false
+        if (leftBar.press(event.x(), event.y()) || rightBar.press(event.x(), event.y())) {
+            search.isFocused = false
+            return true
+        }
         // Later boxes are drawn on top (star and delete over the row), so check them first.
         val hit = hitBoxes.lastOrNull { it.contains(event.x(), event.y()) } ?: return false
         search.isFocused = false
@@ -341,12 +347,27 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         return true
     }
 
+    override fun mouseDragged(event: MouseButtonEvent, dragX: Double, dragY: Double): Boolean {
+        if (leftBar.dragging || rightBar.dragging) {
+            leftBar.drag(event.y())
+            rightBar.drag(event.y())
+            return true
+        }
+        return super.mouseDragged(event, dragX, dragY)
+    }
+
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        leftBar.release()
+        rightBar.release()
+        return super.mouseReleased(event)
+    }
+
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        val step = (scrollY * ROW * 3).toInt()
+        val step = (scrollY * ROW * 3).roundToInt()
         when {
             mouseY < TOP || mouseY > listBottom -> return false
-            mouseX < leftX1 -> leftScroll -= step
-            mouseX >= rightX0 -> rightScroll -= step
+            mouseX < leftX1 -> leftBar.scroll -= step
+            mouseX >= rightX0 -> rightBar.scroll -= step
             else -> return false
         }
         return true
