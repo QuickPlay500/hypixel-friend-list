@@ -42,5 +42,6 @@ internal fun GuiGraphicsExtractor.panel(x0: Int, y0: Int, x1: Int, y1: Int) {
     outline(x0, y0, x1 - x0, y1 - y0, Colors.PANEL_BORDER)
 }
 
-/** SDL's left mouse button; Minecraft 26.3 passes SDL button numbers. */
+/** SDL mouse buttons; Minecraft 26.3 passes SDL button numbers. */
 internal const val LEFT_BUTTON = 1
+internal const val RIGHT_BUTTON = 3

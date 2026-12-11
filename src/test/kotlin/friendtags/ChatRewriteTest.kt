@@ -73,6 +73,22 @@ class ChatRewriteTest {
     }
 
     @Test
+    fun `rename moves tag and merges`() {
+        val store = FriendStore(null)
+        ChatHandler(store).onGameMessage(Component.literal(page4), false)
+        store.addTag(store.friend("Q3ol")!!, "f7")
+        store.addTag(store.friend("5h1h")!!, "f7")
+        store.addTag(store.friend("5h1h")!!, "floor 7")
+        store.toggleStar("f7")
+        store.renameTag("f7", "floor 7")
+        assertEquals(setOf("floor 7"), store.allTags)
+        assertTrue(store.isStarred("floor 7"))
+        assertEquals(setOf("floor 7"), store.friend("Q3ol")!!.tags)
+        assertEquals(setOf("floor 7"), store.friend("5h1h")!!.tags)
+        assertEquals(2, store.tagCount("floor 7"))
+    }
+
+    @Test
     fun `search finds notes but notes are not tags`() {
         val store = FriendStore(null)
         val handler = ChatHandler(store)

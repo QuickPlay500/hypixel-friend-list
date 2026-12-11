@@ -108,6 +108,24 @@ class FriendStore(private val file: Path?) {
         return true
     }
 
+    /**
+     * Renames [from] to [to] for every friend. If [to] already exists the two tags are merged,
+     * and the result is a favourite if either one was. False if [from] does not exist.
+     */
+    fun renameTag(from: String, to: String): Boolean {
+        if (from !in tags) return false
+        if (from == to) return true
+        tags.remove(from)
+        tags.add(to)
+        if (starred.remove(from)) starred.add(to)
+        for (friend in friends.values) {
+            if (!friend.tags.remove(from)) continue
+            friend.tags.add(to)
+        }
+        changed()
+        return true
+    }
+
     fun toggleStar(tag: String): Boolean {
         if (tag !in tags) return false
         if (!starred.add(tag)) starred.remove(tag)

@@ -118,10 +118,6 @@ class TagEditorScreen(private val parent: Screen, private val friend: Friend) :
         }
 
         super.extractRenderState(g, mouseX, mouseY, deltaTicks)
-        // Placeholder, drawn after the text box so the box does not cover it.
-        if (noteBox.value.isEmpty() && !noteBox.isFocused) {
-            g.text(font, "e.g. met on jerry island", noteBox.x + 5, boxY0 + NOTE_Y + 5, Colors.DIM, false)
-        }
     }
 
     /**

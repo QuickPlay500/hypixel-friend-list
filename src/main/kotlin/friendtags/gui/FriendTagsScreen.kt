@@ -35,6 +35,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
     private var leftScroll = 0
     private var rightScroll = 0
     private val hitBoxes = mutableListOf<HitBox>()
+    private val rightHitBoxes = mutableListOf<HitBox>()
     private lateinit var search: EditBox
 
     private val listBottom get() = height - BOTTOM_BAR - PAD
@@ -46,7 +47,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
     override fun init() {
         addRenderableWidget(
             Button.builder(Component.literal("+ Add Tag")) {
-                minecraft.gui.setScreen(AddTagScreen(this))
+                minecraft.gui.setScreen(TagNameScreen.create(this))
             }.bounds(leftX0, PAD, leftX1 - leftX0, 20).build()
         )
 
@@ -65,6 +66,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         // Drop selected tags that were deleted in the meantime.
         selectedTags.retainAll(store.allTags)
         hitBoxes.clear()
+        rightHitBoxes.clear()
 
         drawTags(guiGraphics, mouseX, mouseY)
         drawFriends(guiGraphics, mouseX, mouseY)
@@ -169,6 +171,7 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
                     if (selected) Colors.SELECTED else Colors.TEXT, false)
                 drawCount(g, count, deleteX - 4, textY)
 
+                rightClickable(x0, y, x1) { renameTag(tag) }
                 clickable(x0 + 12, y, deleteX) {
                     if (!selectedTags.add(tag)) selectedTags.remove(tag)
                     rightScroll = 0
@@ -192,6 +195,22 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         val y0 = maxOf(y, TOP + 1)
         val y1 = minOf(y + ROW, listBottom - 1)
         if (y1 > y0) hitBoxes += HitBox(x0, y0, x1, y1, action)
+    }
+
+    /** Like [clickable], for the right mouse button. */
+    private fun rightClickable(x0: Int, y: Int, x1: Int, action: () -> Unit) {
+        val y0 = maxOf(y, TOP + 1)
+        val y1 = minOf(y + ROW, listBottom - 1)
+        if (y1 > y0) rightHitBoxes += HitBox(x0, y0, x1, y1, action)
+    }
+
+    /** Opens the rename dialog. A selected tag stays selected under its new name. */
+    private fun renameTag(tag: String) {
+        minecraft.gui.setScreen(TagNameScreen(this, "Rename \"$tag\"", "Rename", tag) { newTag ->
+            store.renameTag(tag, newTag)
+            if (selectedTags.remove(tag)) selectedTags.add(newTag)
+            null
+        })
     }
 
     private fun confirmDelete(tag: String) {
@@ -309,6 +328,11 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (super.mouseClicked(event, doubleClick)) return true
+        if (event.button() == RIGHT_BUTTON) {
+            val hit = rightHitBoxes.lastOrNull { it.contains(event.x(), event.y()) } ?: return false
+            hit.action()
+            return true
+        }
         if (event.button() != LEFT_BUTTON) return false
         // Later boxes are drawn on top (star and delete over the row), so check them first.
         val hit = hitBoxes.lastOrNull { it.contains(event.x(), event.y()) } ?: return false
