@@ -337,12 +337,12 @@ class FriendTagsScreen : Screen(Component.literal("Friend Tags")) {
         }
         if (event.button() != LEFT_BUTTON) return false
         if (leftBar.press(event.x(), event.y()) || rightBar.press(event.x(), event.y())) {
-            search.isFocused = false
+            clearFocus()
             return true
         }
         // Later boxes are drawn on top (star and delete over the row), so check them first.
         val hit = hitBoxes.lastOrNull { it.contains(event.x(), event.y()) } ?: return false
-        search.isFocused = false
+        clearFocus()
         hit.action()
         return true
     }

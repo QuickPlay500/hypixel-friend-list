@@ -180,7 +180,7 @@ class TagEditorScreen(private val parent: Screen, private val friend: Friend) :
         }
         if (event.isConfirmation && noteBox.isFocused) {
             saveNote()
-            noteBox.isFocused = false
+            clearFocus()
             return true
         }
         return super.keyPressed(event)
